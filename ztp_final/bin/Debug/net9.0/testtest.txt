@@ -1,0 +1,63 @@
+TEST: testtest
+Liczba pytań: 12
+--------------------------------
+1. Słowo: River
+Wybierz poprawne tłumaczenie:
+1. Roslina
+2. Rzeka
+3. Noga
+4. Twarz
+
+
+2. Słowo: Home
+Wybierz poprawne tłumaczenie:
+1. Noga
+2. Roslina
+3. Chomik
+4. Dom
+
+
+3. Słowo: Plant
+Wybierz poprawne tłumaczenie:
+1. Kosmos
+2. Rzeka
+3. Roslina
+4. Talerz
+
+
+4. Słowo: Leg
+Wybierz poprawne tłumaczenie:
+1. Noga
+2. Twarz
+3. Talerz
+4. Rzeka
+
+
+5. Słowo: Plate
+Wybierz poprawne tłumaczenie:
+1. Talerz
+2. Pies
+3. Sztuczna Inteligencja
+4. Oaza
+
+
+6. Słowo: Hamster
+Wybierz poprawne tłumaczenie:
+1. Dom
+2. Chomik
+3. Oaza
+4. Talerz
+
+
+7. Podaj tłumaczenie słowa: Face
+
+8. Podaj tłumaczenie słowa: Dog
+
+9. Podaj tłumaczenie słowa: Oasis
+
+10. Podaj tłumaczenie słowa: Artificial Intelligence
+
+11. Podaj tłumaczenie słowa: Cat
+
+12. Podaj tłumaczenie słowa: Space
+

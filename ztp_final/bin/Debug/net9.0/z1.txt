@@ -1,0 +1,12 @@
+Cat, Kot
+Dog, Pies
+Hamster, Chomik
+Face, Twarz
+Leg, Noga
+Space, Kosmos
+Plate, Talerz
+Artificial Intelligence, Sztuczna Inteligencja
+River, Rzeka
+Plant, Roslina
+Home, Dom
+Oasis, Oaza
