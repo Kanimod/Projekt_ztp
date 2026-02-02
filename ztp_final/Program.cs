@@ -162,17 +162,17 @@ public class TrybQuiz : TrybNaukiBase
         {
             case "0":
                 return StatusPrzetwarzania.WYJDZ;
-            
+
             case "1":
                 nrFiszki = int.Clamp(nrFiszki - 1, 0, zestaw.fiszki.Count() - 1);
                 obecnaFiszka = zestaw.fiszki[nrFiszki];
                 return StatusPrzetwarzania.NICNIEROB;
-            
+
             case "2":
                 nrFiszki = int.Clamp(nrFiszki + 1, 0, zestaw.fiszki.Count() - 1);
                 obecnaFiszka = zestaw.fiszki[nrFiszki];
                 return StatusPrzetwarzania.NICNIEROB;
-            
+
             default:
                 if (int.TryParse(odpowiedz, out int num))
                 {
@@ -184,7 +184,7 @@ public class TrybQuiz : TrybNaukiBase
                         obecnaFiszka = zestaw.fiszki[nrFiszki];
                         return StatusPrzetwarzania.POPRAWNA_ODP;
                     }
-                    
+
                     // Logika błędnej odpowiedzi
                     if (num >= 3 && num <= 6)
                     {
@@ -194,7 +194,7 @@ public class TrybQuiz : TrybNaukiBase
                 }
 
                 return StatusPrzetwarzania.NIEZNANAKOMENDA;
-            
+
         }
     }
 }
@@ -381,7 +381,7 @@ public class PowtorkaBledow : IObserver
 
     public void Aktualizuj(Fiszka fiszka, bool poprawnaOdpowiedz)
     {
-        if (!poprawnaOdpowiedz&&bledneFiszki.Contains(fiszka)==false)
+        if (!poprawnaOdpowiedz && bledneFiszki.Contains(fiszka) == false)
             bledneFiszki.Add(fiszka);
     }
 
@@ -390,7 +390,7 @@ public class PowtorkaBledow : IObserver
 
     public FiszkaZestaw UtworzZestawDoPowtorki()
     {
-        return new FiszkaZestaw(bledneFiszki.ToList(),false)
+        return new FiszkaZestaw(bledneFiszki.ToList(), false)
         {
             nazwa = "Powtórka błędów",
             kategoria = "Automatyczna"
@@ -403,7 +403,8 @@ public class UI
 {
     static void Main(string[] args)
     {
-        MenuGlowne();
+        var statystyki = new Statystyki();
+        MenuGlowne(statystyki);
     }
 
     // Wyswietla cala poindeksowana liste i czeka na input (prosze pamietac ze w wyswietlanej liscie indeksy zaczynaja sie od 1)
@@ -443,7 +444,7 @@ public class UI
     }
 
     // Menu głowne programu, aktywne od razu po uruchomieniu
-    static void MenuGlowne()
+    static void MenuGlowne(Statystyki statystyki)
     {
         bool menuWlaczone = true;
         string message =
@@ -451,8 +452,9 @@ public class UI
             "1. Fiszki\n" +
             "2. Zestawy\n" +
             "3. Tryby Nauki\n" +
-            "4. Test\n" +
-            "5. Import/Eksport zestawow\n";
+            "4. Statystyki\n" +
+            "5. Test\n" +
+            "6. Import/Eksport zestawow\n";
 
         while (menuWlaczone)
         {
@@ -476,14 +478,18 @@ public class UI
                     break;
 
                 case "3":
-                    MenuWyborTrybuNauki();
+                    MenuWyborTrybuNauki(statystyki);
                     break;
 
                 case "4":
-                    MenuTest();
+                    MenuStatystyki(statystyki);
                     break;
 
                 case "5":
+                    MenuTest();
+                    break;
+
+                case "6":
                     MenuImportExport();
                     break;
 
@@ -494,7 +500,7 @@ public class UI
             }
         }
     }
-    
+
     // Menu zarzadzania fiszkami
     static void MenuFiszki()
     {
@@ -779,7 +785,7 @@ public class UI
     }
 
     // Menu wyboru trybów nauki
-    static void MenuWyborTrybuNauki()
+    static void MenuWyborTrybuNauki(Statystyki statystyki)
     {
         bool menuWlaczone = true;
         string message =
@@ -819,7 +825,7 @@ public class UI
                         break;
                     }
 
-                    MenuTrybNauki(wybranyTyp, wybranyZestaw);
+                    MenuTrybNauki(wybranyTyp, wybranyZestaw, statystyki);
                     break;
 
                 default:
@@ -831,16 +837,15 @@ public class UI
     }
 
     // Generalne ui dla wszystkich trybow nauki
-    static void MenuTrybNauki(TypTrybu wybranyTyp, FiszkaZestaw wybranyZestaw)
+    static void MenuTrybNauki(TypTrybu wybranyTyp, FiszkaZestaw wybranyZestaw, Statystyki statystyki)
     {
         ITrybNauki obecnyTryb = FabrykaTrybow.UtworzTryb(wybranyTyp, wybranyZestaw);
         bool trybWlaczony = true;
-        var staty = new Statystyki();
         var powtorka = new PowtorkaBledow();
 
         if (obecnyTryb is TrybNaukiBase baza)
         {
-            baza.Subskrybuj(staty);
+            baza.Subskrybuj(statystyki);
             baza.Subskrybuj(powtorka);
         }
 
@@ -881,7 +886,7 @@ public class UI
             }
 
         }
-        Console.WriteLine(staty.Raport());
+        Console.WriteLine(statystyki.Raport());
         Console.ReadLine();
 
         if (powtorka.CzySaBledy())
@@ -896,7 +901,7 @@ public class UI
             {
                 var zestawPowtorki = powtorka.UtworzZestawDoPowtorki();
 
-                MenuTrybNauki(TypTrybu.WPISYWANIE, zestawPowtorki);
+                MenuTrybNauki(TypTrybu.WPISYWANIE, zestawPowtorki, statystyki);
             }
         }
     }
@@ -1016,11 +1021,11 @@ public class UI
                 case "1":
                     int liczbaQuiz = int.MaxValue;
                     int liczbaWpis = int.MaxValue;
-                    string input = "";  
+                    string input = "";
                     string nazwa;
                     Console.WriteLine("Podaj nazwe testu:");
                     Console.Write("> ");
-                    nazwa = Console.ReadLine();      
+                    nazwa = Console.ReadLine();
 
                     int wyborZestawu =
                     PrzejrzyjListeElementow<FiszkaZestaw>(BazaZestawow.wszystkieZestawy);
@@ -1044,7 +1049,7 @@ public class UI
                         Console.Write("> ");
                         input = Console.ReadLine();
                     }
-                    
+
                     TestBuilder builder = new TestBuilder(zestaw);
                     TestDirector director = new TestDirector(builder);
 
@@ -1060,6 +1065,13 @@ public class UI
                     break;
             }
         }
+    }
+    static void MenuStatystyki(Statystyki statystyki)
+    {
+        Console.Clear();
+        Console.WriteLine(statystyki.Raport());
+        Console.WriteLine("\nWciśnij Enter, aby wrócić do menu.");
+        Console.ReadLine();
     }
 }
 static class BazaZestawow
@@ -1126,8 +1138,8 @@ public class FiszkaZestaw
     public FiszkaZestaw(List<Fiszka> fiszki, bool dodajDoBazy = true)
     {
         this.fiszki = fiszki;
-        if(dodajDoBazy)
-        BazaZestawow.wszystkieZestawy.Add(this);
+        if (dodajDoBazy)
+            BazaZestawow.wszystkieZestawy.Add(this);
     }
 
     public void DodajFiszke(Fiszka nowaFiszka)
@@ -1222,7 +1234,7 @@ public class Test
         int i = 1;
         foreach (PytanieTestowe p in pytania)
         {
-            sb.AppendLine(i +". " +p.tresc);
+            sb.AppendLine(i + ". " + p.tresc);
             sb.AppendLine();
             i++;
         }
@@ -1259,7 +1271,7 @@ public class TestBuilder
     public void DodajQuizPytanie()
     {
         Fiszka fiszka = LosowaFiszka(false);
-        if (fiszka == null) {return;}
+        if (fiszka == null) { return; }
         test.pytania.Add(
             new PytanieTestowe(
                 TypPytaniaTestu.QUIZ,
@@ -1271,7 +1283,7 @@ public class TestBuilder
     public void DodajWpisywaniePytanie()
     {
         Fiszka? fiszka = LosowaFiszka(false);
-        if (fiszka == null) {return;}
+        if (fiszka == null) { return; }
         test.pytania.Add(
             new PytanieTestowe(
                 TypPytaniaTestu.WPISYWANIE,
@@ -1305,7 +1317,7 @@ public class TestBuilder
         while (odp.Count < 4)
         {
             Fiszka? losowa = LosowaFiszka(true);
-            if (losowa == null) {break;}
+            if (losowa == null) { break; }
             if (!odp.Contains(losowa))
                 odp.Add(losowa);
         }
@@ -1337,7 +1349,7 @@ public class TestDirector
         this.builder = builder;
     }
 
-    public Test ZbudujTest(string nazwa,int ileQuiz,int ileWpisywanie)
+    public Test ZbudujTest(string nazwa, int ileQuiz, int ileWpisywanie)
     {
         builder.Reset();
         builder.UstawNazwe(nazwa);
