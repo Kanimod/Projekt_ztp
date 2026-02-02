@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Formats.Asn1;
 using System.IO;
 using System.Reflection.Metadata.Ecma335;
 using System.Text;
@@ -17,6 +18,12 @@ public enum StatusPrzetwarzania
     WYJDZ,
     NICNIEROB,
     NIEZNANAKOMENDA
+}
+
+public enum TypPytaniaTestu
+{
+    QUIZ,
+    WPISYWANIE
 }
 
 // poprosze zeby wszystkie tryby nauki implementowaly ten interfejs
@@ -146,31 +153,48 @@ public class TrybQuiz : TrybNaukiBase
         return
             $"Słowo nr. {nrFiszki + 1}: {obecnaFiszka.slowo}\n" +
             "Wybierz poprawne tłumaczenie:\n" +
-            $"1. {odpowiedzi[0].tlumaczenie}\n" +
-            $"2. {odpowiedzi[1].tlumaczenie}\n" +
-            $"3. {odpowiedzi[2].tlumaczenie}\n" +
-            $"4. {odpowiedzi[3].tlumaczenie}\n";
+            $"3. {odpowiedzi[0].tlumaczenie}\n" +
+            $"4. {odpowiedzi[1].tlumaczenie}\n" +
+            $"5. {odpowiedzi[2].tlumaczenie}\n" +
+            $"6. {odpowiedzi[3].tlumaczenie}\n";
     }
     public override StatusPrzetwarzania PrzetworzOdpowiedz(string odpowiedz)
     {
         if (odpowiedz == "0")
+        {
             return StatusPrzetwarzania.WYJDZ;
-
-        if (!int.TryParse(odpowiedz, out int wybor) || wybor < 1 || wybor > 4)
-            return StatusPrzetwarzania.NIEZNANAKOMENDA;
-
-        if (wybor - 1 == poprawnaOdpowiedz)
+        }
+        else if (odpowiedz == "1")
+        {
+            nrFiszki = int.Clamp(nrFiszki - 1, 0, zestaw.fiszki.Count() - 1);
+            obecnaFiszka = zestaw.fiszki[nrFiszki];
+            return StatusPrzetwarzania.NICNIEROB;
+        }
+        else if (odpowiedz == "2")
+        {
+            nrFiszki = int.Clamp(nrFiszki + 1, 0, zestaw.fiszki.Count() - 1);
+            obecnaFiszka = zestaw.fiszki[nrFiszki];
+            return StatusPrzetwarzania.NICNIEROB;
+        }
+        else if (Int32.Parse(odpowiedz) - 3 == poprawnaOdpowiedz)
         {
             Powiadom(obecnaFiszka, true);
             nrFiszki = int.Clamp(nrFiszki + 1, 0, zestaw.fiszki.Count() - 1);
             obecnaFiszka = zestaw.fiszki[nrFiszki];
             return StatusPrzetwarzania.POPRAWNA_ODP;
         }
-        else
+        else if (int.TryParse(odpowiedz, out int num) && num >= 3 && num <= 6)
         {
             Powiadom(obecnaFiszka, false);
             return StatusPrzetwarzania.NIEPOPRAWNA_ODP;
         }
+        else
+        {
+            return StatusPrzetwarzania.NIEZNANAKOMENDA;
+        }
+
+
+
     }
 }
 
@@ -259,7 +283,6 @@ public static class FabrykaTrybow
             case TypTrybu.FISZKA:
                 return new TrybFiszka(zestaw);
 
-            //narazie quiz i wpisywanie zwracaja fiszka bo nie ma ich klas a metoda musi cos zwrocic
             case TypTrybu.QUIZ:
                 if (zestaw.fiszki.Count < 4)
                 {
@@ -344,22 +367,47 @@ public class Statystyki : IObserver
         if (dane.Count == 0) return "Brak statystyk.";
 
         var sb = new StringBuilder();
-        sb.AppendLine("STATYSTYKI:");
+        sb.AppendLine("AKTUALNE STATYSTYKI:");
         foreach (var d in dane)
             sb.AppendLine($"{d.Key.slowo} → Poprawne: {d.Value.ok}, Błędne: {d.Value.err}");
         return sb.ToString();
     }
 }
 
+public class PowtorkaBledow : IObserver
+{
+    private readonly List<Fiszka> bledneFiszki = new();
+
+    public void Aktualizuj(Fiszka fiszka, bool poprawnaOdpowiedz)
+    {
+        if (!poprawnaOdpowiedz && bledneFiszki.Contains(fiszka) == false)
+            bledneFiszki.Add(fiszka);
+    }
+
+    public bool CzySaBledy()
+        => bledneFiszki.Count > 0;
+
+    public FiszkaZestaw UtworzZestawDoPowtorki()
+    {
+        return new FiszkaZestaw(bledneFiszki.ToList(), false)
+        {
+            nazwa = "Powtórka błędów",
+            kategoria = "Automatyczna"
+        };
+    }
+}
+
+
 
 // Ta klasa NIE JEST napisana w dobrej praktyce programistycznej, ale zalezalo mi na czasie, a nie
-// na wymyslaniu klas abstrakcyjnych zeby tylko durne ui moglo je implementowac
+// na wymyslaniu klas abstrakcyjnych zeby tylko ui moglo je implementowac
 // z dobrych stron kod jest w miare przejrzysty i na pierwszy rzut oka widac w miare co sie dzieje
 public class UI
 {
     static void Main(string[] args)
     {
-        MenuGlowne();
+        var statystyki = new Statystyki();
+        MenuGlowne(statystyki);
     }
 
     // Wyswietla cala poindeksowana liste i czeka na input (prosze pamietac ze w wyswietlanej liscie indeksy zaczynaja sie od 1)
@@ -397,7 +445,7 @@ public class UI
 
         return parsedWybor;
     }
-    static void MenuGlowne()
+    static void MenuGlowne(Statystyki statystyki)
     {
         bool menuWlaczone = true;
         string message =
@@ -407,7 +455,7 @@ public class UI
             "3. Tryby Nauki\n" +
             "4. Statystyki\n" +
             "5. Test\n" +
-            "6. Importuj dane\n";
+            "6. Import/Eksport zestawow\n";
 
         while (menuWlaczone)
         {
@@ -431,7 +479,15 @@ public class UI
                     break;
 
                 case "3":
-                    MenuWyborTrybuNauki();
+                    MenuWyborTrybuNauki(statystyki);
+                    break;
+
+                case "4":
+                    MenuStatystyki(statystyki);
+                    break;
+
+                case "5":
+                    MenuTest();
                     break;
 
                 case "6":
@@ -707,7 +763,7 @@ public class UI
             }
         }
     }
-    static void MenuWyborTrybuNauki()
+    static void MenuWyborTrybuNauki(Statystyki statystyki)
     {
         bool menuWlaczone = true;
         string message =
@@ -747,7 +803,7 @@ public class UI
                         break;
                     }
 
-                    MenuTrybNauki(wybranyTyp, wybranyZestaw);
+                    MenuTrybNauki(wybranyTyp, wybranyZestaw, statystyki);
                     break;
 
                 default:
@@ -757,13 +813,18 @@ public class UI
             }
         }
     }
-    static void MenuTrybNauki(TypTrybu wybranyTyp, FiszkaZestaw wybranyZestaw)
+    static void MenuTrybNauki(TypTrybu wybranyTyp, FiszkaZestaw wybranyZestaw, Statystyki statystyki)
     {
         ITrybNauki obecnyTryb = FabrykaTrybow.UtworzTryb(wybranyTyp, wybranyZestaw);
         bool trybWlaczony = true;
-        var staty = new Statystyki();
+        var powtorka = new PowtorkaBledow();
+
         if (obecnyTryb is TrybNaukiBase baza)
-            baza.Subskrybuj(staty);
+        {
+            baza.Subskrybuj(statystyki);
+            baza.Subskrybuj(powtorka);
+        }
+
 
         while (trybWlaczony)
         {
@@ -801,8 +862,24 @@ public class UI
             }
 
         }
-        Console.WriteLine(staty.Raport());
+        Console.WriteLine(statystyki.Raport());
         Console.ReadLine();
+
+        if (powtorka.CzySaBledy())
+        {
+            Console.Clear();
+            Console.WriteLine("Czy chcesz przejść do powtórki błędów?\n1. Tak\n2. Nie");
+            Console.Write("> ");
+
+            var decyzja = Console.ReadLine();
+
+            if (decyzja == "1")
+            {
+                var zestawPowtorki = powtorka.UtworzZestawDoPowtorki();
+
+                MenuTrybNauki(TypTrybu.WPISYWANIE, zestawPowtorki, statystyki);
+            }
+        }
     }
 
     static void MenuImportExport()
@@ -896,6 +973,69 @@ public class UI
             }
         }
     }
+    static void MenuTest()
+    {
+        bool menuWlaczone = true;
+        string message =
+            "0. Wyjdz\n" +
+            "1. Stworz nowy test do eksportu\n";
+        while (menuWlaczone)
+        {
+            Console.Clear();
+            Console.WriteLine(message);
+            Console.Write("> ");
+            string wybor = Console.ReadLine();
+            switch (wybor)
+            {
+                case "0":
+                    menuWlaczone = false;
+                    break;
+
+                case "1":
+                    int liczbaQuiz = 0;
+                    int liczbaWpis = 0;
+                    string nazwa;
+                    Console.WriteLine("Podaj nazwe testu:");
+                    Console.Write("> ");
+                    nazwa = Console.ReadLine();
+                    Console.WriteLine("Ile pytań Wpisywanie:");
+                    Console.Write("> ");
+                    liczbaQuiz = Int32.Parse(Console.ReadLine());
+                    Console.WriteLine("Ile pytań quiz");
+                    Console.Write("> ");
+                    liczbaWpis = Int32.Parse(Console.ReadLine());
+                    int wyborZestawu =
+                    PrzejrzyjListeElementow<FiszkaZestaw>(BazaZestawow.wszystkieZestawy);
+                    if (wyborZestawu == 0)
+                        break;
+
+                    FiszkaZestaw zestaw =
+                        BazaZestawow.wszystkieZestawy[wyborZestawu - 1];
+
+                    TestBuilder builder = new TestBuilder(zestaw);
+                    TestDirector director = new TestDirector(builder);
+
+                    Test nowyTest = director.ZbudujTest(nazwa, liczbaQuiz, liczbaWpis);
+                    File.WriteAllText(nazwa + ".txt", nowyTest.DoExportu());
+
+                    Console.WriteLine("Test zapisany do pliku.");
+                    Console.ReadLine();
+                    break;
+                default:
+                    Console.WriteLine("Niepoprawna komenda");
+                    Console.ReadLine();
+                    break;
+            }
+        }
+    }
+
+    static void MenuStatystyki(Statystyki statystyki)
+    {
+        Console.Clear();
+        Console.WriteLine(statystyki.Raport());
+        Console.WriteLine("\nWciśnij Enter, aby wrócić do menu.");
+        Console.ReadLine();
+    }
 }
 static class BazaZestawow
 {
@@ -958,10 +1098,11 @@ public class FiszkaZestaw
     public string nazwa;
     public string kategoria;
 
-    public FiszkaZestaw(List<Fiszka> fiszki)
+    public FiszkaZestaw(List<Fiszka> fiszki, bool dodajDoBazy = true)
     {
         this.fiszki = fiszki;
-        BazaZestawow.wszystkieZestawy.Add(this);
+        if (dodajDoBazy)
+            BazaZestawow.wszystkieZestawy.Add(this);
     }
 
     public void DodajFiszke(Fiszka nowaFiszka)
@@ -1024,6 +1165,149 @@ public class ImportExport
                 writer.WriteLine($"{fiszka.slowo}, {fiszka.tlumaczenie}");
             }
         }
+    }
+}
+
+
+public class PytanieTestowe
+{
+    public TypPytaniaTestu typ;
+    public string tresc;
+
+    public PytanieTestowe(TypPytaniaTestu typ, string tresc)
+    {
+        this.typ = typ;
+        this.tresc = tresc;
+    }
+}
+
+
+public class Test
+{
+    public string nazwa;
+    public List<PytanieTestowe> pytania = new List<PytanieTestowe>();
+
+    public string DoExportu()
+    {
+        StringBuilder sb = new StringBuilder();
+
+        sb.AppendLine("TEST: " + nazwa);
+        sb.AppendLine("Liczba pytań: " + pytania.Count);
+        sb.AppendLine("--------------------------------");
+
+        int i = 1;
+        foreach (PytanieTestowe p in pytania)
+        {
+            sb.AppendLine(i + ". " + p.tresc);
+            sb.AppendLine();
+            i++;
+        }
+
+        return sb.ToString();
+    }
+}
+
+
+public class TestBuilder
+{
+    public Test test = new Test();
+
+    private FiszkaZestaw zestaw;
+    private Random rng = new Random();
+
+    public TestBuilder(FiszkaZestaw zestaw)
+    {
+        this.zestaw = zestaw;
+    }
+
+    public void Reset()
+    {
+        test = new Test();
+    }
+
+    public void UstawNazwe(string nazwa)
+    {
+        test.nazwa = nazwa;
+    }
+
+    public void DodajQuizPytanie()
+    {
+        Fiszka fiszka = LosowaFiszka();
+        test.pytania.Add(
+            new PytanieTestowe(
+                TypPytaniaTestu.QUIZ,
+                GenerujQuiz(fiszka)
+            )
+        );
+    }
+
+    public void DodajWpisywaniePytanie()
+    {
+        Fiszka fiszka = LosowaFiszka();
+        test.pytania.Add(
+            new PytanieTestowe(
+                TypPytaniaTestu.WPISYWANIE,
+                GenerujWpisywanie(fiszka)
+            )
+        );
+    }
+
+    private Fiszka LosowaFiszka()
+    {
+        return zestaw.fiszki[rng.Next(zestaw.fiszki.Count)];
+    }
+
+    private string GenerujQuiz(Fiszka poprawna)
+    {
+        List<Fiszka> odp = new List<Fiszka>();
+        odp.Add(poprawna);
+
+        while (odp.Count < 4)
+        {
+            Fiszka losowa = LosowaFiszka();
+            if (!odp.Contains(losowa))
+                odp.Add(losowa);
+        }
+
+        odp = odp.OrderBy(x => rng.Next()).ToList();
+
+        StringBuilder sb = new StringBuilder();
+        sb.AppendLine("Słowo: " + poprawna.slowo);
+        sb.AppendLine("Wybierz poprawne tłumaczenie:");
+
+        for (int i = 0; i < odp.Count; i++)
+            sb.AppendLine((i + 1) + ". " + odp[i].tlumaczenie);
+
+        return sb.ToString();
+    }
+
+    private string GenerujWpisywanie(Fiszka fiszka)
+    {
+        return "Podaj tłumaczenie słowa: " + fiszka.slowo;
+    }
+}
+
+public class TestDirector
+{
+    private TestBuilder builder;
+
+    public TestDirector(TestBuilder builder)
+    {
+        this.builder = builder;
+    }
+
+    public Test ZbudujTest(string nazwa, int ileQuiz, int ileWpisywanie)
+    {
+        builder.Reset();
+        builder.UstawNazwe(nazwa);
+
+        for (int i = 0; i < ileQuiz; i++)
+            builder.DodajQuizPytanie();
+
+        for (int i = 0; i < ileWpisywanie; i++)
+            builder.DodajWpisywaniePytanie();
+
+        return builder.test;
     }
 }
 
